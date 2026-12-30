@@ -35,11 +35,13 @@ export default class EntryAbility extends UIAbility {
     }
     if (typeof value === 'number') {
       const entryId: number = value as number;
+      hilog.info(DOMAIN, TAG, 'deep link entryId=%{public}d', entryId);
       if (entryId > 0) {
         AppStorage.setOrCreate('openEntryId', entryId);
       }
     } else if (typeof value === 'string') {
       const parsed: number = parseInt(value as string, 10);
+      hilog.info(DOMAIN, TAG, 'deep link entryId(str)=%{public}d', parsed);
       if (parsed > 0) {
         AppStorage.setOrCreate('openEntryId', parsed);
       }

@@ -34,11 +34,13 @@ export class ApiClient {
       const options: http.HttpRequestOptions = {
         method: method,
         header: headers,
-        extraData: body !== undefined ? body : '',
         expectDataType: http.HttpDataType.STRING,
         connectTimeout: 15000,
         readTimeout: 90000,
       };
+      if (body !== undefined) {
+        options.extraData = body;
+      }
       const response: http.HttpResponse = await request.request(url, options);
       const code: number = response.responseCode;
       const text: string = typeof response.result === 'string' ? response.result : JSON.stringify(response.result);

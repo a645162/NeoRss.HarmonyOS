@@ -13,7 +13,7 @@ import { ReaderView } from '../views/ReaderView';
 @Component
 struct Index {
   @State stage: string = 'loading';
-  @StorageLink('openEntryId') openEntryId: number = 0;
+  @StorageLink('openEntryId') @Watch('onOpenEntryChanged') openEntryId: number = 0;
   private stack: NavPathStack = new NavPathStack();
 
   aboutToAppear(): void {
@@ -24,6 +24,10 @@ struct Index {
   }
 
   onPageShow(): void {
+    this.consumeOpenEntry();
+  }
+
+  onOpenEntryChanged(): void {
     this.consumeOpenEntry();
   }
 

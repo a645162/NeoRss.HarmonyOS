@@ -46,7 +46,7 @@ export class Repository {
 
   static async logout(): Promise<void> {
     try {
-      await ApiClient.post('/api/auth/logout', '');
+      await ApiClient.post('/api/auth/logout', '{}');
     } finally {
       Session.clearAuth();
     }
@@ -91,7 +91,7 @@ export class Repository {
   }
 
   static async analyzeEntry(id: number): Promise<Entry> {
-    const text: string = await ApiClient.post(`/api/entries/${id}/analyze`, '');
+    const text: string = await ApiClient.post(`/api/entries/${id}/analyze`, '{}');
     return JSON.parse(text) as Entry;
   }
 
@@ -129,7 +129,7 @@ export class Repository {
   }
 
   static async markFeedRead(id: number): Promise<void> {
-    await ApiClient.post(`/api/feeds/${id}/mark-all-as-read`, '');
+    await ApiClient.post(`/api/feeds/${id}/mark-all-as-read`, '{}');
   }
 
   static async settings(): Promise<UserSettings> {

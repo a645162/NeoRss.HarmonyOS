@@ -16,7 +16,9 @@ export class Notifier {
 
   static async requestEnable(context: common.UIAbilityContext): Promise<void> {
     try {
+      hilog.info(DOMAIN, TAG, 'requestEnableNotification start');
       await notificationManager.requestEnableNotification(context);
+      hilog.info(DOMAIN, TAG, 'requestEnableNotification resolved');
     } catch (err) {
       hilog.warn(DOMAIN, TAG, 'requestEnableNotification failed: %{public}s', JSON.stringify(err));
     }
