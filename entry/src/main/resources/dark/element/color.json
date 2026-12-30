@@ -1,0 +1,16 @@
+{
+  "color": [
+    { "name": "page_bg", "value": "#000000" },
+    { "name": "card_bg", "value": "#1C1C1E" },
+    { "name": "text_primary", "value": "#E6E6E6" },
+    { "name": "text_secondary", "value": "#99E6E6E6" },
+    { "name": "text_tertiary", "value": "#66E6E6E6" },
+    { "name": "divider", "value": "#2E2E2E" },
+    { "name": "brand", "value": "#3A7BFF" },
+    { "name": "brand_soft", "value": "#1C2F52" },
+    { "name": "star_active", "value": "#FFB300" },
+    { "name": "error", "value": "#FF6B5B" },
+    { "name": "chip_bg", "value": "#1C1C1E" },
+    { "name": "badge_bg", "value": "#1C2F52" }
+  ]
+}

@@ -1,8 +1,17 @@
 {
   "color": [
-    {
-      "name": "start_window_background",
-      "value": "#FFFFFF"
-    }
+    { "name": "start_window_background", "value": "#FFFFFF" },
+    { "name": "page_bg", "value": "#F1F3F5" },
+    { "name": "card_bg", "value": "#FFFFFF" },
+    { "name": "text_primary", "value": "#182431" },
+    { "name": "text_secondary", "value": "#99182431" },
+    { "name": "text_tertiary", "value": "#66182431" },
+    { "name": "divider", "value": "#E5E5E5" },
+    { "name": "brand", "value": "#0A59F7" },
+    { "name": "brand_soft", "value": "#E6EEFF" },
+    { "name": "star_active", "value": "#FFB300" },
+    { "name": "error", "value": "#E84026" },
+    { "name": "chip_bg", "value": "#FFFFFF" },
+    { "name": "badge_bg", "value": "#E6EEFF" }
   ]
 }
