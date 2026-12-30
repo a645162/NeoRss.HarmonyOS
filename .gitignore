@@ -16,3 +16,5 @@ oh_modules/
 *.keystore
 !scripts/*.sh
 .signing/
+
+.hvigor-build.log

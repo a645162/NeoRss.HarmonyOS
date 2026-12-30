@@ -4,6 +4,7 @@ import { promptAction } from '@kit.ArkUI';
 import { Repository } from '../data/Repository';
 import { Entry } from '../model/Models';
 import { TimeFormat } from '../common/TimeFormat';
+import { ContentBlock, HtmlBlocks } from '../common/HtmlBlocks';
 
 @Component
 export struct ReaderView {
@@ -13,6 +14,7 @@ export struct ReaderView {
   @State loading: boolean = true;
   @State error: string = '';
   @State analyzing: boolean = false;
+  @State blocks: ContentBlock[] = [];
 
   aboutToAppear(): void {
     this.load();
@@ -24,6 +26,7 @@ export struct ReaderView {
     try {
       const detail: Entry = await Repository.entry(this.entryId);
       this.entry = detail;
+      this.blocks = HtmlBlocks.parse(detail.contentHtml ?? '', detail.feedSiteUrl ?? detail.url ?? '');
       if (detail.isRead !== true) {
         try {
           this.entry = await Repository.patchEntry(detail.id, true, undefined);
@@ -72,7 +75,9 @@ export struct ReaderView {
     }
     this.analyzing = true;
     try {
-      this.entry = await Repository.analyzeEntry(current.id);
+      const analyzed: Entry = await Repository.analyzeEntry(current.id);
+      this.entry = analyzed;
+      this.blocks = HtmlBlocks.parse(analyzed.contentHtml ?? '', analyzed.feedSiteUrl ?? analyzed.url ?? '');
     } catch (err) {
       const e = err as Error;
       promptAction.showToast({ message: e.message !== undefined ? e.message : 'AI 分析失败' });
@@ -280,11 +285,29 @@ export struct ReaderView {
               .borderRadius(16)
             }
 
-            if (this.entry.contentHtml !== undefined && this.entry.contentHtml.length > 0) {
-              RichText(this.entry.contentHtml)
-                .width('100%')
-                .margin({ top: 12 })
-                .id('reader_content')
+            if (this.blocks.length > 0) {
+              Column() {
+                ForEach(this.blocks, (block: ContentBlock) => {
+                  if (block.kind === 'image' && block.url !== undefined) {
+                    Image(block.url)
+                      .width('100%')
+                      .objectFit(ImageFit.Contain)
+                      .borderRadius(12)
+                      .constraintSize({ minHeight: 80, maxHeight: 420 })
+                      .margin({ top: 10 })
+                  } else if (block.text !== undefined) {
+                    Text(block.text)
+                      .fontSize(16)
+                      .lineHeight(28)
+                      .fontColor($r('app.color.text_primary'))
+                      .width('100%')
+                      .margin({ top: 10 })
+                  }
+                }, (block: ContentBlock, index: number) => `${index}-${block.kind}-${block.url ?? ''}-${(block.text ?? '').substring(0, 16)}`)
+              }
+              .width('100%')
+              .margin({ top: 4 })
+              .id('reader_content')
             } else if (this.entry.summary !== undefined && this.entry.summary.length > 0) {
               Text(this.entry.summary)
                 .fontSize(16)
