@@ -10,17 +10,32 @@ export struct LoginView {
   @State password: string = '';
   @State loading: boolean = false;
   @State error: string = '';
+  @State appeared: boolean = false;
+
+  aboutToAppear(): void {
+    setTimeout(() => {
+      this.getUIContext().animateTo({ duration: 460, curve: Curve.FastOutSlowIn }, () => {
+        this.appeared = true;
+      });
+    }, 60);
+  }
+
+  private setError(message: string): void {
+    this.getUIContext().animateTo({ duration: 240, curve: Curve.FastOutSlowIn }, () => {
+      this.error = message;
+    });
+  }
 
   private async submit(): Promise<void> {
     if (this.loading) {
       return;
     }
     if (this.email.trim().length === 0 || this.password.length === 0) {
-      this.error = '请输入邮箱和密码';
+      this.setError('请输入邮箱和密码');
       return;
     }
     this.loading = true;
-    this.error = '';
+    this.setError('');
     try {
       const result = await Repository.login(this.serverUrl, this.email.trim(), this.password);
       Session.setUserName(result.user.displayName !== undefined && result.user.displayName !== null
@@ -30,7 +45,7 @@ export struct LoginView {
       this.onLoggedIn(result.user);
     } catch (err) {
       const e = err as Error;
-      this.error = e.message !== undefined ? e.message : '登录失败';
+      this.setError(e.message !== undefined ? e.message : '登录失败');
     } finally {
       this.loading = false;
     }
@@ -85,6 +100,9 @@ export struct LoginView {
             .width('100%')
             .margin({ top: 10 })
             .id('login_error')
+            .transition(TransitionEffect.OPACITY
+              .combine(TransitionEffect.translate({ y: -8 }))
+              .animation({ duration: 240, curve: Curve.FastOutSlowIn }))
         }
 
         Button(this.loading ? '登录中…' : '登录')
@@ -93,6 +111,8 @@ export struct LoginView {
           .height(48)
           .margin({ top: 24 })
           .enabled(!this.loading)
+          .scale({ x: this.loading ? 0.98 : 1, y: this.loading ? 0.98 : 1 })
+          .animation({ duration: 180, curve: Curve.FastOutSlowIn })
           .onClick(() => {
             this.submit();
           })
@@ -104,6 +124,9 @@ export struct LoginView {
       }
       .width('100%')
       .padding({ left: 24, right: 24, top: 96 })
+      .opacity(this.appeared ? 1 : 0)
+      .translate({ y: this.appeared ? 0 : 48 })
+      .animation({ duration: 460, curve: Curve.FastOutSlowIn })
     }
     .width('100%')
     .height('100%')

@@ -94,12 +94,27 @@ export struct SettingsView {
     this.pushStatuses = await PushManager.statuses();
   }
 
+  private updatePushMessage(message: string): void {
+    this.getUIContext().animateTo({ duration: 240, curve: Curve.FastOutSlowIn }, () => {
+      this.pushMessage = message;
+    });
+  }
+
+  private updateAiMessage(message: string, isError: boolean): void {
+    this.getUIContext().animateTo({ duration: 240, curve: Curve.FastOutSlowIn }, () => {
+      this.aiMessage = message;
+      this.aiMessageIsError = isError;
+    });
+  }
+
   private async loadAi(): Promise<void> {
     this.aiLoadError = '';
     try {
       const ai: AiSettings = await Repository.aiSettings();
       this.applyAi(ai);
-      this.aiLoaded = true;
+      this.getUIContext().animateTo({ duration: 320, curve: Curve.FastOutSlowIn }, () => {
+        this.aiLoaded = true;
+      });
     } catch (err) {
       const e = err as Error;
       this.aiLoadError = e.message !== undefined ? e.message : '加载 AI 设置失败';
@@ -146,20 +161,22 @@ export struct SettingsView {
     if (this.savingAi) {
       return;
     }
-    this.savingAi = true;
-    this.aiMessage = '';
+    this.getUIContext().animateTo({ duration: 180, curve: Curve.FastOutSlowIn }, () => {
+      this.savingAi = true;
+    });
+    this.updateAiMessage('', false);
     try {
       const saved: AiSettings = await Repository.updateAiSettings(this.buildAiUpdate(clearKey));
       this.applyAi(saved);
       this.aiApiKey = '';
-      this.aiMessage = clearKey ? '已清除 API Key' : 'AI 设置已保存';
-      this.aiMessageIsError = false;
+      this.updateAiMessage(clearKey ? '已清除 API Key' : 'AI 设置已保存', false);
     } catch (err) {
       const e = err as Error;
-      this.aiMessage = e.message !== undefined ? e.message : '保存失败';
-      this.aiMessageIsError = true;
+      this.updateAiMessage(e.message !== undefined ? e.message : '保存失败', true);
     } finally {
-      this.savingAi = false;
+      this.getUIContext().animateTo({ duration: 180, curve: Curve.FastOutSlowIn }, () => {
+        this.savingAi = false;
+      });
     }
   }
 
@@ -167,18 +184,20 @@ export struct SettingsView {
     if (this.testingAi) {
       return;
     }
-    this.testingAi = true;
-    this.aiMessage = '';
+    this.getUIContext().animateTo({ duration: 180, curve: Curve.FastOutSlowIn }, () => {
+      this.testingAi = true;
+    });
+    this.updateAiMessage('', false);
     try {
       const result: AiTestResult = await Repository.testAi(this.buildAiUpdate(false));
-      this.aiMessage = `连接成功：${result.reply}`;
-      this.aiMessageIsError = false;
+      this.updateAiMessage(`连接成功：${result.reply}`, false);
     } catch (err) {
       const e = err as Error;
-      this.aiMessage = e.message !== undefined ? e.message : '连接测试失败';
-      this.aiMessageIsError = true;
+      this.updateAiMessage(e.message !== undefined ? e.message : '连接测试失败', true);
     } finally {
-      this.testingAi = false;
+      this.getUIContext().animateTo({ duration: 180, curve: Curve.FastOutSlowIn }, () => {
+        this.testingAi = false;
+      });
     }
   }
 
@@ -187,7 +206,7 @@ export struct SettingsView {
       return;
     }
     this.pushBusy = true;
-    this.pushMessage = '';
+    this.updatePushMessage('');
     try {
       const saved: UserSettings = await Repository.updatePushEnabled(enabled);
       if (saved.pushEnabled !== undefined) {
@@ -200,10 +219,10 @@ export struct SettingsView {
         await PushManager.unregisterAll();
       }
       this.pushStatuses = await PushManager.statuses();
-      this.pushMessage = enabled ? '已开启推送并登记本机设备' : '已关闭推送并注销本机设备';
+      this.updatePushMessage(enabled ? '已开启推送并登记本机设备' : '已关闭推送并注销本机设备');
     } catch (err) {
       const e = err as Error;
-      this.pushMessage = e.message !== undefined ? e.message : '推送设置失败';
+      this.updatePushMessage(e.message !== undefined ? e.message : '推送设置失败');
     } finally {
       this.pushBusy = false;
     }
@@ -391,6 +410,9 @@ export struct SettingsView {
               .fontColor($r('app.color.brand'))
               .width('100%')
               .id('push_message')
+              .transition(TransitionEffect.OPACITY
+                .combine(TransitionEffect.translate({ y: -6 }))
+                .animation({ duration: 240, curve: Curve.FastOutSlowIn }))
           }
           Button('发送测试通知')
             .id('push_test_notify')
@@ -433,8 +455,15 @@ export struct SettingsView {
           }
           .width('100%')
           .alignItems(HorizontalAlign.Start)
+          .transition(TransitionEffect.OPACITY
+            .combine(TransitionEffect.translate({ y: 10 }))
+            .animation({ duration: 280, curve: Curve.FastOutSlowIn }))
         } else if (!this.aiLoaded) {
-          LoadingProgress().width(32).height(32).color($r('app.color.brand'))
+          LoadingProgress()
+            .width(32)
+            .height(32)
+            .color($r('app.color.brand'))
+            .transition(TransitionEffect.OPACITY.animation({ duration: 220 }))
         } else {
           Column({ space: 10 }) {
             Row() {
@@ -583,6 +612,9 @@ export struct SettingsView {
                 .fontColor(this.aiMessageIsError ? $r('app.color.error') : $r('app.color.brand'))
                 .width('100%')
                 .id('ai_message')
+                .transition(TransitionEffect.OPACITY
+                  .combine(TransitionEffect.translate({ y: -6 }))
+                  .animation({ duration: 240, curve: Curve.FastOutSlowIn }))
             }
 
             Row({ space: 8 }) {
@@ -625,9 +657,12 @@ export struct SettingsView {
           .backgroundColor($r('app.color.card_bg'))
           .borderRadius(16)
           .alignItems(HorizontalAlign.Start)
+          .transition(TransitionEffect.OPACITY
+            .combine(TransitionEffect.translate({ y: 12 }))
+            .animation({ duration: 340, delay: 40, curve: Curve.FastOutSlowIn }))
         }
 
-        Text('NeoRss HarmonyOS 0.1.0')
+        Text('NeoRss HarmonyOS 0.2.0')
           .fontSize(11)
           .fontColor($r('app.color.text_tertiary'))
           .width('100%')

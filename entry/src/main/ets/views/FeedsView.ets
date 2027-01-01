@@ -1,14 +1,24 @@
-import { promptAction } from '@kit.ArkUI';
+import { curves, promptAction } from '@kit.ArkUI';
 import { Repository } from '../data/Repository';
 import { Feed, Folder, RefreshReport } from '../model/Models';
 
-interface FeedListRow {
+@Observed
+class FeedRowModel {
   rowKey: string;
   kind: string;
   depth: number;
   folder?: Folder;
   feed?: Feed;
-  expanded?: boolean;
+  expanded: boolean;
+
+  constructor(rowKey: string, kind: string, depth: number, folder: Folder | undefined, feed: Feed | undefined, expanded: boolean) {
+    this.rowKey = rowKey;
+    this.kind = kind;
+    this.depth = depth;
+    this.folder = folder;
+    this.feed = feed;
+    this.expanded = expanded;
+  }
 }
 
 @CustomDialog
@@ -106,16 +116,168 @@ struct AddFeedDialog {
 }
 
 @Component
+struct FolderRowView {
+  @ObjectLink row: FeedRowModel;
+  onToggle: (folderId: string) => void = () => {};
+
+  build() {
+    Row() {
+      SymbolGlyph($r('sys.symbol.chevron_right'))
+        .fontSize(18)
+        .fontColor([$r('app.color.text_secondary')])
+        .rotate({ angle: this.row.expanded ? 90 : 0 })
+        .animation({ duration: 280, curve: Curve.FastOutSlowIn })
+        .margin({ right: 4 })
+      Text(this.row.folder !== undefined ? this.row.folder.name : '')
+        .fontSize(15)
+        .fontWeight(FontWeight.Medium)
+        .fontColor($r('app.color.text_primary'))
+        .layoutWeight(1)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+      if (this.row.folder !== undefined && this.row.folder.unread > 0) {
+        Text(this.row.folder.unread > 999 ? '999+' : `${this.row.folder.unread}`)
+          .fontSize(11)
+          .fontColor($r('app.color.brand'))
+          .backgroundColor($r('app.color.badge_bg'))
+          .padding({ left: 6, right: 6, top: 2, bottom: 2 })
+          .borderRadius(9)
+      }
+    }
+    .width('100%')
+    .padding({ left: 12 + this.row.depth * 16, right: 16, top: 12, bottom: 8 })
+    .id(`folder_${this.row.folder !== undefined ? this.row.folder.id : ''}`)
+    .transition(TransitionEffect.OPACITY
+      .combine(TransitionEffect.translate({ y: -8 }))
+      .animation({ duration: 260, curve: Curve.FastOutSlowIn }))
+    .onClick(() => {
+      if (this.row.folder !== undefined) {
+        this.onToggle(this.row.folder.id);
+      }
+    })
+  }
+}
+
+@Component
+struct FeedRowView {
+  @ObjectLink row: FeedRowModel;
+  @Prop index: number = 0;
+  onOpenFeed: (feedId: number) => void = () => {};
+  onRefresh: (feed: Feed) => void = () => {};
+  onMarkRead: (feed: Feed) => void = () => {};
+  onDelete: (feed: Feed) => void = () => {};
+  @State menuOpen: boolean = false;
+
+  build() {
+    Row() {
+      if (this.row.feed !== undefined && this.row.feed.iconUrl !== undefined && this.row.feed.iconUrl !== null && this.row.feed.iconUrl.length > 0) {
+        Image(this.row.feed.iconUrl)
+          .width(34)
+          .height(34)
+          .borderRadius(17)
+          .objectFit(ImageFit.Cover)
+          .backgroundColor($r('app.color.brand_soft'))
+      } else {
+        Text(this.row.feed !== undefined && this.row.feed.title !== undefined ? this.row.feed.title.substring(0, 1) : '?')
+          .width(34)
+          .height(34)
+          .textAlign(TextAlign.Center)
+          .fontSize(14)
+          .fontColor($r('app.color.brand'))
+          .backgroundColor($r('app.color.brand_soft'))
+          .borderRadius(17)
+      }
+      Column() {
+        Text(this.row.feed !== undefined && this.row.feed.title !== undefined && this.row.feed.title.length > 0 ? this.row.feed.title
+          : (this.row.feed !== undefined && this.row.feed.url !== undefined ? this.row.feed.url : ''))
+          .fontSize(15)
+          .fontColor($r('app.color.text_primary'))
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .width('100%')
+        if (this.row.feed !== undefined && this.row.feed.lastError !== undefined && this.row.feed.lastError !== null && this.row.feed.lastError.length > 0) {
+          Text(`同步异常：${this.row.feed.lastError}`)
+            .fontSize(11)
+            .fontColor($r('app.color.error'))
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .width('100%')
+        }
+      }
+      .layoutWeight(1)
+      .margin({ left: 10 })
+      .alignItems(HorizontalAlign.Start)
+
+      if (this.row.feed !== undefined && this.row.feed.unread !== undefined && this.row.feed.unread > 0) {
+        Text(this.row.feed.unread > 999 ? '999+' : `${this.row.feed.unread}`)
+          .fontSize(11)
+          .fontColor($r('app.color.brand'))
+          .backgroundColor($r('app.color.badge_bg'))
+          .padding({ left: 6, right: 6, top: 2, bottom: 2 })
+          .borderRadius(9)
+          .margin({ left: 6 })
+          .transition(TransitionEffect.OPACITY.animation({ duration: 220 }))
+      }
+      SymbolGlyph($r('sys.symbol.ellipsis_circle'))
+        .fontSize(20)
+        .fontColor([$r('app.color.text_secondary')])
+        .padding(8)
+        .id(`feed_menu_${this.row.feed !== undefined ? this.row.feed.id : ''}`)
+        .bindMenu([
+          {
+            value: '刷新',
+            action: () => {
+              if (this.row.feed !== undefined) {
+                this.onRefresh(this.row.feed);
+              }
+            },
+          },
+          {
+            value: '全部标为已读',
+            action: () => {
+              if (this.row.feed !== undefined) {
+                this.onMarkRead(this.row.feed);
+              }
+            },
+          },
+          {
+            value: '取消订阅',
+            action: () => {
+              if (this.row.feed !== undefined) {
+                this.onDelete(this.row.feed);
+              }
+            },
+          },
+        ])
+    }
+    .width('100%')
+    .padding({ left: 12 + this.row.depth * 16, right: 4, top: 9, bottom: 9 })
+    .alignItems(VerticalAlign.Center)
+    .id(`feed_${this.row.feed !== undefined ? this.row.feed.id : ''}`)
+    .transition(TransitionEffect.OPACITY
+      .combine(TransitionEffect.translate({ y: 14 }))
+      .animation({ duration: 320, delay: Math.min(this.index, 8) * 24, curve: Curve.FastOutSlowIn }))
+    .onClick(() => {
+      if (this.row.feed !== undefined) {
+        this.onOpenFeed(this.row.feed.id);
+      }
+    })
+  }
+}
+
+@Component
 export struct FeedsView {
   onOpenFeed: (feedId: number) => void = () => {};
   @State folders: Folder[] = [];
   @State feeds: Feed[] = [];
-  @State rows: FeedListRow[] = [];
+  @State rows: FeedRowModel[] = [];
   @State collapsedIds: string[] = [];
   @State loading: boolean = false;
   @State error: string = '';
   @State refreshing: boolean = false;
   @State refreshText: string = '';
+  @State fabShown: boolean = false;
+  private rowCache: Map<string, FeedRowModel> = new Map();
   private addDialog: CustomDialogController = new CustomDialogController({
     builder: AddFeedDialog({
       onAdded: () => {
@@ -129,6 +291,11 @@ export struct FeedsView {
 
   aboutToAppear(): void {
     this.load();
+    setTimeout(() => {
+      this.getUIContext().animateTo({ duration: 420, curve: curves.springMotion(0.5, 0.55) }, () => {
+        this.fabShown = true;
+      });
+    }, 60);
   }
 
   private async load(): Promise<void> {
@@ -140,7 +307,9 @@ export struct FeedsView {
       const foldersResponse = await Repository.folders();
       this.folders = foldersResponse.folders;
       this.feeds = await Repository.feeds();
-      this.rebuildRows();
+      this.getUIContext().animateTo({ duration: 320, curve: Curve.FastOutSlowIn }, () => {
+        this.rebuildRows();
+      });
     } catch (err) {
       const e = err as Error;
       this.error = e.message !== undefined ? e.message : '加载订阅失败';
@@ -149,31 +318,50 @@ export struct FeedsView {
     }
   }
 
+  private folderRowModel(folder: Folder, depth: number): FeedRowModel {
+    const key: string = 'folder_' + folder.id;
+    let model: FeedRowModel | undefined = this.rowCache.get(key);
+    if (model === undefined) {
+      model = new FeedRowModel(key, 'folder', depth, folder, undefined, true);
+      this.rowCache.set(key, model);
+    }
+    model.depth = depth;
+    model.folder = folder;
+    model.expanded = !this.collapsedIds.includes(folder.id);
+    return model;
+  }
+
+  private feedRowModel(feed: Feed, depth: number): FeedRowModel {
+    const key: string = 'feed_' + feed.id;
+    let model: FeedRowModel | undefined = this.rowCache.get(key);
+    if (model === undefined) {
+      model = new FeedRowModel(key, 'feed', depth, undefined, feed, true);
+      this.rowCache.set(key, model);
+    }
+    model.depth = depth;
+    model.feed = feed;
+    return model;
+  }
+
   private addFolderRows(
-    rows: FeedListRow[],
+    rows: FeedRowModel[],
     folder: Folder,
     depth: number,
     childFolders: Map<string, Folder[]>,
     feedByFolder: Map<string, Feed[]>,
   ): void {
-    const children: Folder[] = childFolders.get(folder.id) ?? [];
-    const expanded: boolean = !this.collapsedIds.includes(folder.id);
-    rows.push({
-      rowKey: 'folder_' + folder.id,
-      kind: 'folder',
-      depth: depth,
-      folder: folder,
-      expanded: expanded,
-    });
-    if (!expanded) {
+    const model: FeedRowModel = this.folderRowModel(folder, depth);
+    rows.push(model);
+    if (!model.expanded) {
       return;
     }
+    const children: Folder[] = childFolders.get(folder.id) ?? [];
     for (const child of children) {
       this.addFolderRows(rows, child, depth + 1, childFolders, feedByFolder);
     }
     const ownFeeds: Feed[] = feedByFolder.get(folder.id) ?? [];
     for (const feed of ownFeeds) {
-      rows.push({ rowKey: 'feed_' + feed.id, kind: 'feed', depth: depth + 1, feed: feed });
+      rows.push(this.feedRowModel(feed, depth + 1));
     }
   }
 
@@ -203,14 +391,14 @@ export struct FeedsView {
       list.push(feed);
       feedByFolder.set(key, list);
     }
-    const rows: FeedListRow[] = [];
+    const rows: FeedRowModel[] = [];
     const roots: Folder[] = childFolders.get('') ?? [];
     for (const root of roots) {
       this.addFolderRows(rows, root, 0, childFolders, feedByFolder);
     }
     const rootFeeds: Feed[] = feedByFolder.get('') ?? [];
     for (const feed of rootFeeds) {
-      rows.push({ rowKey: 'feed_' + feed.id, kind: 'feed', depth: 0, feed: feed });
+      rows.push(this.feedRowModel(feed, 0));
     }
     this.rows = rows;
   }
@@ -228,8 +416,10 @@ export struct FeedsView {
     if (!found) {
       next.push(folderId);
     }
-    this.collapsedIds = next;
-    this.rebuildRows();
+    this.getUIContext().animateTo({ duration: 320, curve: Curve.FastOutSlowIn }, () => {
+      this.collapsedIds = next;
+      this.rebuildRows();
+    });
   }
 
   private async refreshFeed(feed: Feed): Promise<void> {
@@ -253,6 +443,9 @@ export struct FeedsView {
     let done: number = 0;
     let added: number = 0;
     const total: number = this.feeds.length;
+    this.getUIContext().animateTo({ duration: 220, curve: Curve.FastOutSlowIn }, () => {
+      this.refreshText = `正在刷新 0 / ${total}`;
+    });
     for (const feed of this.feeds) {
       this.refreshText = `正在刷新 ${done} / ${total}`;
       try {
@@ -263,7 +456,9 @@ export struct FeedsView {
       }
       done += 1;
     }
-    this.refreshText = '';
+    this.getUIContext().animateTo({ duration: 220, curve: Curve.FastOutSlowIn }, () => {
+      this.refreshText = '';
+    });
     this.refreshing = false;
     promptAction.showToast({ message: `已刷新 ${done} 个订阅源，新增 ${added} 篇文章` });
     await this.load();
@@ -316,6 +511,8 @@ export struct FeedsView {
           .fontColor([$r('app.color.text_primary')])
           .padding(8)
           .id('feeds_add')
+          .scale({ x: this.fabShown ? 1 : 0.6, y: this.fabShown ? 1 : 0.6 })
+          .opacity(this.fabShown ? 1 : 0)
           .onClick(() => {
             this.addDialog.open();
           })
@@ -330,6 +527,9 @@ export struct FeedsView {
           .width('100%')
           .padding({ left: 16, bottom: 4 })
           .id('feeds_refresh_text')
+          .transition(TransitionEffect.OPACITY
+            .combine(TransitionEffect.translate({ y: -6 }))
+            .animation({ duration: 240, curve: Curve.FastOutSlowIn }))
       }
 
       Stack({ alignContent: Alignment.Center }) {
@@ -354,15 +554,35 @@ export struct FeedsView {
         } else {
           Refresh({ refreshing: $$this.loading }) {
             List() {
-              ForEach(this.rows, (row: FeedListRow) => {
+              ForEach(this.rows, (row: FeedRowModel, index: number) => {
                 ListItem() {
-                  if (row.kind === 'folder' && row.folder !== undefined) {
-                    this.folderRow(row)
-                  } else if (row.feed !== undefined) {
-                    this.feedRow(row)
+                  if (row.kind === 'folder') {
+                    FolderRowView({
+                      row: row,
+                      onToggle: (folderId: string) => {
+                        this.toggleFolder(folderId);
+                      },
+                    })
+                  } else {
+                    FeedRowView({
+                      row: row,
+                      index: index,
+                      onOpenFeed: (feedId: number) => {
+                        this.onOpenFeed(feedId);
+                      },
+                      onRefresh: (feed: Feed) => {
+                        this.refreshFeed(feed);
+                      },
+                      onMarkRead: (feed: Feed) => {
+                        this.markFeedRead(feed);
+                      },
+                      onDelete: (feed: Feed) => {
+                        this.deleteFeed(feed);
+                      },
+                    })
                   }
                 }
-              }, (row: FeedListRow) => row.rowKey + (row.expanded === true ? '-e' : '-c'))
+              }, (row: FeedRowModel) => row.rowKey)
             }
             .width('100%')
             .height('100%')
@@ -382,130 +602,5 @@ export struct FeedsView {
     .width('100%')
     .height('100%')
     .backgroundColor($r('app.color.page_bg'))
-  }
-
-  @Builder
-  folderRow(row: FeedListRow) {
-    Row() {
-      SymbolGlyph(row.expanded === true ? $r('sys.symbol.chevron_down') : $r('sys.symbol.chevron_right'))
-        .fontSize(18)
-        .fontColor([$r('app.color.text_secondary')])
-        .margin({ right: 4 })
-      Text(row.folder !== undefined ? row.folder.name : '')
-        .fontSize(15)
-        .fontWeight(FontWeight.Medium)
-        .fontColor($r('app.color.text_primary'))
-        .layoutWeight(1)
-        .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-      if (row.folder !== undefined && row.folder.unread > 0) {
-        Text(row.folder.unread > 999 ? '999+' : `${row.folder.unread}`)
-          .fontSize(11)
-          .fontColor($r('app.color.brand'))
-          .backgroundColor($r('app.color.badge_bg'))
-          .padding({ left: 6, right: 6, top: 2, bottom: 2 })
-          .borderRadius(9)
-      }
-    }
-    .width('100%')
-    .padding({ left: 12 + row.depth * 16, right: 16, top: 12, bottom: 8 })
-    .id(`folder_${row.folder !== undefined ? row.folder.id : ''}`)
-    .onClick(() => {
-      if (row.folder !== undefined) {
-        this.toggleFolder(row.folder.id);
-      }
-    })
-  }
-
-  @Builder
-  feedRow(row: FeedListRow) {
-    Row() {
-      if (row.feed !== undefined && row.feed.iconUrl !== undefined && row.feed.iconUrl !== null && row.feed.iconUrl.length > 0) {
-        Image(row.feed.iconUrl)
-          .width(34)
-          .height(34)
-          .borderRadius(17)
-          .objectFit(ImageFit.Cover)
-          .backgroundColor($r('app.color.brand_soft'))
-      } else {
-        Text(row.feed !== undefined && row.feed.title !== undefined ? row.feed.title.substring(0, 1) : '?')
-          .width(34)
-          .height(34)
-          .textAlign(TextAlign.Center)
-          .fontSize(14)
-          .fontColor($r('app.color.brand'))
-          .backgroundColor($r('app.color.brand_soft'))
-          .borderRadius(17)
-      }
-      Column() {
-        Text(row.feed !== undefined && row.feed.title !== undefined && row.feed.title.length > 0 ? row.feed.title : (row.feed !== undefined && row.feed.url !== undefined ? row.feed.url : ''))
-          .fontSize(15)
-          .fontColor($r('app.color.text_primary'))
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-          .width('100%')
-        if (row.feed !== undefined && row.feed.lastError !== undefined && row.feed.lastError !== null && row.feed.lastError.length > 0) {
-          Text(`同步异常：${row.feed.lastError}`)
-            .fontSize(11)
-            .fontColor($r('app.color.error'))
-            .maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-            .width('100%')
-        }
-      }
-      .layoutWeight(1)
-      .margin({ left: 10 })
-      .alignItems(HorizontalAlign.Start)
-
-      if (row.feed !== undefined && row.feed.unread !== undefined && row.feed.unread > 0) {
-        Text(row.feed.unread > 999 ? '999+' : `${row.feed.unread}`)
-          .fontSize(11)
-          .fontColor($r('app.color.brand'))
-          .backgroundColor($r('app.color.badge_bg'))
-          .padding({ left: 6, right: 6, top: 2, bottom: 2 })
-          .borderRadius(9)
-          .margin({ left: 6 })
-      }
-      SymbolGlyph($r('sys.symbol.ellipsis_circle'))
-        .fontSize(20)
-        .fontColor([$r('app.color.text_secondary')])
-        .padding(8)
-        .id(`feed_menu_${row.feed !== undefined ? row.feed.id : ''}`)
-        .bindMenu([
-          {
-            value: '刷新',
-            action: () => {
-              if (row.feed !== undefined) {
-                this.refreshFeed(row.feed);
-              }
-            },
-          },
-          {
-            value: '全部标为已读',
-            action: () => {
-              if (row.feed !== undefined) {
-                this.markFeedRead(row.feed);
-              }
-            },
-          },
-          {
-            value: '取消订阅',
-            action: () => {
-              if (row.feed !== undefined) {
-                this.deleteFeed(row.feed);
-              }
-            },
-          },
-        ])
-    }
-    .width('100%')
-    .padding({ left: 12 + row.depth * 16, right: 4, top: 9, bottom: 9 })
-    .alignItems(VerticalAlign.Center)
-    .id(`feed_${row.feed !== undefined ? row.feed.id : ''}`)
-    .onClick(() => {
-      if (row.feed !== undefined) {
-        this.onOpenFeed(row.feed.id);
-      }
-    })
   }
 }

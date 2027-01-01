@@ -13,6 +13,8 @@ export struct Chip {
       .backgroundColor(this.selected ? $r('app.color.brand') : $r('app.color.chip_bg'))
       .padding({ left: 14, right: 14, top: 8, bottom: 8 })
       .borderRadius(18)
+      .scale({ x: this.selected ? 1 : 0.96, y: this.selected ? 1 : 0.96 })
+      .animation({ duration: 220, curve: Curve.FastOutSlowIn })
       .id(this.chipId)
       .onClick(() => this.onTap())
   }

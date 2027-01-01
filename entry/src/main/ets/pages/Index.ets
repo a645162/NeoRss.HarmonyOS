@@ -31,9 +31,18 @@ struct Index {
     this.consumeOpenEntry();
   }
 
+  private setStage(next: string): void {
+    if (this.stage === next) {
+      return;
+    }
+    this.getUIContext().animateTo({ duration: 360, curve: Curve.FastOutSlowIn }, () => {
+      this.stage = next;
+    });
+  }
+
   private async bootstrap(): Promise<void> {
     if (Session.getToken().length === 0) {
-      this.stage = 'login';
+      this.setStage('login');
       return;
     }
     try {
@@ -42,19 +51,19 @@ struct Index {
         ? user.displayName : user.email);
       Session.setUserId(user.id);
       Session.setAdmin(user.isAdmin === true);
-      this.stage = 'home';
+      this.setStage('home');
       this.consumeOpenEntry();
       PushManager.sync();
     } catch (err) {
       const e = err as ApiError;
       if (e.code === 401) {
         Session.clearAuth();
-        this.stage = 'login';
+        this.setStage('login');
       } else if (Session.getUserId().length > 0) {
-        this.stage = 'home';
+        this.setStage('home');
         this.consumeOpenEntry();
       } else {
-        this.stage = 'login';
+        this.setStage('login');
       }
     }
   }
@@ -83,13 +92,13 @@ struct Index {
   }
 
   private handleLoggedIn(): void {
-    this.stage = 'home';
+    this.setStage('home');
     this.consumeOpenEntry();
     PushManager.sync();
   }
 
   private handleLogout(): void {
-    this.stage = 'login';
+    this.setStage('login');
     this.stack.clear();
   }
 
@@ -113,25 +122,43 @@ struct Index {
     Navigation(this.stack) {
       Stack() {
         if (this.stage === 'loading') {
-          LoadingProgress().width(40).height(40).color($r('app.color.brand'))
+          LoadingProgress()
+            .width(40)
+            .height(40)
+            .color($r('app.color.brand'))
+            .transition(TransitionEffect.OPACITY.animation({ duration: 220 }))
         } else if (this.stage === 'login') {
-          LoginView({
-            onLoggedIn: (user: User) => {
-              this.handleLoggedIn();
-            },
-          })
+          Column() {
+            LoginView({
+              onLoggedIn: (user: User) => {
+                this.handleLoggedIn();
+              },
+            })
+          }
+          .width('100%')
+          .height('100%')
+          .transition(TransitionEffect.OPACITY
+            .combine(TransitionEffect.translate({ y: 18 }))
+            .animation({ duration: 380, delay: 40, curve: Curve.FastOutSlowIn }))
         } else {
-          HomeView({
-            onOpenEntry: (entryId: number) => {
-              this.stack.pushPathByName('reader', new ReaderParam(entryId));
-            },
-            onLogout: () => {
-              this.handleLogout();
-            },
-            onThemeChange: (mode: string) => {
-              this.applyColorMode(mode);
-            },
-          })
+          Column() {
+            HomeView({
+              onOpenEntry: (entryId: number) => {
+                this.stack.pushPathByName('reader', new ReaderParam(entryId));
+              },
+              onLogout: () => {
+                this.handleLogout();
+              },
+              onThemeChange: (mode: string) => {
+                this.applyColorMode(mode);
+              },
+            })
+          }
+          .width('100%')
+          .height('100%')
+          .transition(TransitionEffect.OPACITY
+            .combine(TransitionEffect.translate({ y: 18 }))
+            .animation({ duration: 380, delay: 40, curve: Curve.FastOutSlowIn }))
         }
       }
       .width('100%')
